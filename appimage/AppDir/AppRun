@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HERE="$(dirname "$(readlink -f "$0")")"
+EXT_DIR="$HERE/usr/share/yt-music-voice-changer/extension"
+PROFILE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/yt-music-voice-changer/profile"
+mkdir -p "$PROFILE_DIR"
+
+BROWSER_BIN=""
+for cand in chromium chromium-browser google-chrome google-chrome-stable brave brave-browser vivaldi microsoft-edge; do
+  if command -v "$cand" >/dev/null 2>&1; then
+    BROWSER_BIN="$(command -v "$cand")"
+    break
+  fi
+done
+
+if [ -z "$BROWSER_BIN" ]; then
+  MSG="No Chromium-based browser found (chromium, google-chrome, brave, vivaldi, or edge). Please install one to run YT Music Voice Changer."
+  echo "$MSG" >&2
+  if command -v kdialog >/dev/null 2>&1; then
+    kdialog --error "$MSG" || true
+  elif command -v zenity >/dev/null 2>&1; then
+    zenity --error --text="$MSG" || true
+  fi
+  exit 1
+fi
+
+exec "$BROWSER_BIN" \
+  --app="https://music.youtube.com/" \
+  --user-data-dir="$PROFILE_DIR" \
+  --load-extension="$EXT_DIR" \
+  --disable-features=DisableLoadExtensionCommandLineSwitch \
+  --class="yt-music-voice-changer" \
+  --no-first-run \
+  --no-default-browser-check \
+  "$@"

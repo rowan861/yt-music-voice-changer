@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=YT Music Voice Changer
+Comment=Dedicated YouTube Music browser with real-time voice changer effects
+Exec=AppRun
+Icon=yt-music-voice-changer
+Categories=AudioVideo;Audio;Music;Player;
+StartupWMClass=yt-music-voice-changer
+Terminal=false

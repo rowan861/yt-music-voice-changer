@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Music Voice Changer",
+  "version": "1.0.0",
+  "description": "Dedicated YouTube Music browser with real-time voice changer and audio effects.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "https://music.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["dsp-engine.js", "ui-panel.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["pitch-worklet.js"],
+      "matches": ["https://music.youtube.com/*"]
+    }
+  ]
+}
