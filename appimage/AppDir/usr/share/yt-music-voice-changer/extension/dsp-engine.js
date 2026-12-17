@@ -170,6 +170,8 @@
     ...PRESETS.normal,
   };
 
+  let customPresets = {};
+
   let ctx = null;
   let nodes = null;
   let workletUrl = null;
@@ -459,6 +461,9 @@
     if (e.data.type === 'YTVC_WORKLET_URL' && e.data.url) {
       workletUrl = e.data.url;
       tryLoadWorklet();
+    } else if (e.data.type === 'YTVC_LOAD_CUSTOM_PRESETS' && e.data.presets) {
+      customPresets = { ...e.data.presets };
+      notifyListeners();
     } else if (e.data.type === 'YTVC_LOAD_STATE' && e.data.state) {
       Object.assign(state, e.data.state);
       applyDSPParams();
@@ -471,6 +476,10 @@
     window.postMessage({ type: 'YTVC_SAVE_STATE', state: { ...state } }, '*');
   }
 
+  function saveCustomPresetsToStorage() {
+    window.postMessage({ type: 'YTVC_SAVE_CUSTOM_PRESETS', presets: { ...customPresets } }, '*');
+  }
+
   function notifyListeners() {
     for (const cb of listeners) {
       try {
@@ -481,12 +490,54 @@
 
   window.__YTVC_ENGINE__ = {
     PRESETS,
+    getCustomPresets: () => ({ ...customPresets }),
     getState: () => ({ ...state }),
     setPreset(presetId) {
-      const p = PRESETS[presetId];
+      const p = PRESETS[presetId] || customPresets[presetId];
       if (!p) return;
       Object.assign(state, p, { presetId, bypass: false });
       applyDSPParams();
+      saveState();
+      notifyListeners();
+    },
+    saveCustomPreset(rawName, emoji = '🎛️') {
+      const trimmed = (rawName || '').trim();
+      const count = Object.keys(customPresets).length + 1;
+      const name = trimmed || `My Voice ${count}`;
+      const id = `custom_${Date.now()}`;
+      customPresets[id] = {
+        name,
+        emoji,
+        pitch: state.pitch,
+        speed: state.speed,
+        ringMix: state.ringMix,
+        ringFreq: state.ringFreq,
+        reverb: state.reverb,
+        echo: state.echo,
+        bass: state.bass,
+        treble: state.treble,
+        distortion: state.distortion,
+        radio: !!state.radio,
+        eightD: !!state.eightD,
+        wetMix: state.wetMix,
+      };
+      state.presetId = id;
+      state.name = name;
+      state.emoji = emoji;
+      state.bypass = false;
+      applyDSPParams();
+      saveCustomPresetsToStorage();
+      saveState();
+      notifyListeners();
+      return id;
+    },
+    deleteCustomPreset(presetId) {
+      if (!customPresets[presetId]) return;
+      delete customPresets[presetId];
+      if (state.presetId === presetId) {
+        state.presetId = 'custom';
+      }
+      saveCustomPresetsToStorage();
       saveState();
       notifyListeners();
     },

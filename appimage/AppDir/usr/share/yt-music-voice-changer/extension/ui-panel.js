@@ -162,6 +162,66 @@
         color: #ffffff;
         font-weight: 600;
       }
+      .ytvc-preset-custom {
+        justify-content: space-between;
+        padding-right: 6px;
+      }
+      .ytvc-preset-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ytvc-preset-del {
+        border: none;
+        background: rgba(255, 255, 255, 0.08);
+        color: #a1a1aa;
+        border-radius: 5px;
+        width: 18px;
+        height: 18px;
+        line-height: 16px;
+        text-align: center;
+        font-size: 11px;
+        cursor: pointer;
+        flex-shrink: 0;
+        padding: 0;
+      }
+      .ytvc-preset-del:hover {
+        background: rgba(239, 68, 68, 0.35);
+        color: #fecaca;
+      }
+      .ytvc-save-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .ytvc-save-input {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 9px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f4f4f5;
+        font-size: 12px;
+        outline: none;
+      }
+      .ytvc-save-input:focus {
+        border-color: #ff3b5c;
+      }
+      .ytvc-save-btn {
+        padding: 6px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 59, 92, 0.65);
+        background: rgba(255, 59, 92, 0.25);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ytvc-save-btn:hover {
+        background: rgba(255, 59, 92, 0.42);
+      }
       .ytvc-slider-row {
         margin-bottom: 8px;
       }
@@ -256,17 +316,77 @@
 
     const presetGrid = document.createElement('div');
     presetGrid.className = 'ytvc-presets';
-    const presetButtons = {};
+    let presetButtons = {};
 
-    for (const [id, preset] of Object.entries(engine.PRESETS)) {
-      const btn = document.createElement('button');
-      btn.className = 'ytvc-preset-btn';
-      btn.textContent = `${preset.emoji} ${preset.name}`;
-      btn.onclick = () => engine.setPreset(id);
-      presetButtons[id] = btn;
-      presetGrid.appendChild(btn);
+    function renderPresetBoard() {
+      while (presetGrid.firstChild) {
+        presetGrid.removeChild(presetGrid.firstChild);
+      }
+      presetButtons = {};
+
+      for (const [id, preset] of Object.entries(engine.PRESETS)) {
+        const btn = document.createElement('button');
+        btn.className = 'ytvc-preset-btn';
+        btn.textContent = `${preset.emoji} ${preset.name}`;
+        btn.onclick = () => engine.setPreset(id);
+        presetButtons[id] = btn;
+        presetGrid.appendChild(btn);
+      }
+
+      const customPresets = engine.getCustomPresets ? engine.getCustomPresets() : {};
+      for (const [id, preset] of Object.entries(customPresets)) {
+        const btn = document.createElement('button');
+        btn.className = 'ytvc-preset-btn ytvc-preset-custom';
+        const lbl = document.createElement('span');
+        lbl.className = 'ytvc-preset-label';
+        lbl.textContent = `${preset.emoji || '🎛️'} ${preset.name}`;
+
+        const del = document.createElement('span');
+        del.className = 'ytvc-preset-del';
+        del.textContent = '×';
+        del.title = 'Remove from board';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          engine.deleteCustomPreset(id);
+        };
+
+        btn.append(lbl, del);
+        btn.onclick = () => engine.setPreset(id);
+        presetButtons[id] = btn;
+        presetGrid.appendChild(btn);
+      }
     }
+
+    renderPresetBoard();
     panel.appendChild(presetGrid);
+
+    // Save custom voice to board
+    const saveRow = document.createElement('div');
+    saveRow.className = 'ytvc-save-row';
+    const saveInput = document.createElement('input');
+    saveInput.type = 'text';
+    saveInput.className = 'ytvc-save-input';
+    saveInput.placeholder = 'Name custom voice...';
+    saveInput.maxLength = 24;
+
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'ytvc-save-btn';
+    saveBtn.textContent = '+ Save to Board';
+
+    function handleSaveToBoard() {
+      engine.saveCustomPreset(saveInput.value);
+      saveInput.value = '';
+    }
+    saveBtn.onclick = handleSaveToBoard;
+    saveInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSaveToBoard();
+      }
+    };
+
+    saveRow.append(saveInput, saveBtn);
+    panel.appendChild(saveRow);
 
     // Sliders
     const customLabel = document.createElement('div');
@@ -343,8 +463,10 @@
     document.body.appendChild(root);
 
     function syncUI(st) {
-      const activePreset = engine.PRESETS[st.presetId];
-      const label = activePreset ? `${activePreset.emoji} ${activePreset.name}` : '🎛️ Custom';
+      renderPresetBoard();
+      const customPresets = engine.getCustomPresets ? engine.getCustomPresets() : {};
+      const activePreset = engine.PRESETS[st.presetId] || customPresets[st.presetId];
+      const label = activePreset ? `${activePreset.emoji || '🎛️'} ${activePreset.name}` : '🎛️ Custom';
       pillText.textContent = st.bypass ? `Bypassed (${label})` : `Voice: ${label}`;
       const isEffectActive = !st.bypass && st.presetId !== 'normal';
       pill.classList.toggle('active-fx', isEffectActive);
