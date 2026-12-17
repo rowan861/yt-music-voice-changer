@@ -164,6 +164,9 @@
     },
   };
 
+  const LS_STATE_KEY = 'ytvc_state_v1';
+  const LS_PRESETS_KEY = 'ytvc_custom_presets_v1';
+
   const state = {
     presetId: 'normal',
     bypass: false,
@@ -171,6 +174,20 @@
   };
 
   let customPresets = {};
+
+  // Hydrate immediately from localStorage so UI & audio start with saved settings right away
+  try {
+    const rawPresets = window.localStorage.getItem(LS_PRESETS_KEY);
+    if (rawPresets) {
+      const parsed = JSON.parse(rawPresets);
+      if (parsed && typeof parsed === 'object') customPresets = parsed;
+    }
+    const rawState = window.localStorage.getItem(LS_STATE_KEY);
+    if (rawState) {
+      const parsedState = JSON.parse(rawState);
+      if (parsedState && typeof parsedState === 'object') Object.assign(state, parsedState);
+    }
+  } catch (_) {}
 
   let ctx = null;
   let nodes = null;
@@ -462,10 +479,18 @@
       workletUrl = e.data.url;
       tryLoadWorklet();
     } else if (e.data.type === 'YTVC_LOAD_CUSTOM_PRESETS' && e.data.presets) {
-      customPresets = { ...e.data.presets };
-      notifyListeners();
+      if (Object.keys(e.data.presets).length > 0) {
+        customPresets = { ...customPresets, ...e.data.presets };
+        try {
+          window.localStorage.setItem(LS_PRESETS_KEY, JSON.stringify(customPresets));
+        } catch (_) {}
+        notifyListeners();
+      }
     } else if (e.data.type === 'YTVC_LOAD_STATE' && e.data.state) {
       Object.assign(state, e.data.state);
+      try {
+        window.localStorage.setItem(LS_STATE_KEY, JSON.stringify(state));
+      } catch (_) {}
       applyDSPParams();
       notifyListeners();
     }
@@ -473,10 +498,16 @@
   window.postMessage({ type: 'YTVC_REQUEST_INIT' }, '*');
 
   function saveState() {
+    try {
+      window.localStorage.setItem(LS_STATE_KEY, JSON.stringify(state));
+    } catch (_) {}
     window.postMessage({ type: 'YTVC_SAVE_STATE', state: { ...state } }, '*');
   }
 
   function saveCustomPresetsToStorage() {
+    try {
+      window.localStorage.setItem(LS_PRESETS_KEY, JSON.stringify(customPresets));
+    } catch (_) {}
     window.postMessage({ type: 'YTVC_SAVE_CUSTOM_PRESETS', presets: { ...customPresets } }, '*');
   }
 
